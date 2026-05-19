@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>RememberSyrrax</title>
+    <style>
+        :root {
+            --bg-color: #ffeb3b;
+            --text-color: #121212;
+            --box-bg: rgba(255, 255, 255, 0.85);
+        }
+        body {
+            font-family: monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            max-width: 500px;
+            margin: auto;
+            transition: background-color 0.5s ease;
+        }
+        h1 { text-align: center; margin-top: 0; text-shadow: 1px 1px 2px rgba(0,0,0,.1); }
+        .box {
+            background: var(--box-bg);
+            border: 2px solid var(--text-color);
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            box-shadow: 2px 2px 10px rgba(0,0,0,.1);
+        }
+        .stats { display: flex; justify-content: space-between; font-weight: 700; }
+        button {
+            background: #121212;
+            color: #fff;
+            border: none;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-family: monospace;
+            font-weight: 700;
+            margin: 4px;
+            border-radius: 4px;
+        }
+        button:hover { background: #444; }
+        input { background: #fff; color: #000; border: 2px solid #121212; padding: 5px; font-family: monospace; width: 100%; box-sizing: border-box; font-weight: 700; margin-bottom: 10px; }
+        #dialogue { color: #c0392b; font-weight: 700; min-height: 40px; margin-top: 10px; font-size: 1.1em; }
+        .art-container {
+            text-align: left;
+            font-size: 12px;
+            line-height: 1.2;
+            margin: 15px 0;
+            white-space: pre;
+            background: #222;
+            color: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            font-weight: 700;
+            overflow-x: auto;
+        }
+        @keyframes wag {
+            0% { transform: rotate(0deg); }
+            50% { transform: rotate(10deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .tail { display: inline-block; transform-origin: left bottom; animation: wag 0.15s infinite; }
+        #selection-screen { display: block; }
+        #game-screen { display: none; }
+    </style>
+</head>
+<body>
+
+<h1>RememberSyrrax</h1>
+
+<!-- CHARACTER SELECTION SCREEN -->
+<div id="selection-screen" class="box">
+    <h3>CHOOSE YOUR COMPANION:</h3>
+    <p>Pick a pet to pass the time with. Choose wisely.</p>
+    <button onclick="startGame('cat')">Kitler Cat (Villain Accent)</button>
+    <button onclick="startGame('dog')">Syrrax the Dog (Wags like crazy)</button>
+    <button onclick="startGame('dragon')">Black Dragon (Yawns Aggressively)</button>
+</div>
+
+<!-- MAIN GAME SCREEN -->
+<div id="game-screen">
+    <div class="box">
+        <div class="stats">
+            <div>Hunger: <span id="hunger">20</span>/100</div>
+            <div>Anger: <span id="anger">20</span>/100</div>
+            <div>Score: <span id="score" style="color:#27ae60;">0</span></div>
+        </div>
+        <p>Current Status: <span id="mood" style="font-weight:700;text-transform:uppercase">Happy</span></p>
+    </div>
+
+    <div class="box">
+        <div class="art-container" id="pet-art"></div>
+        <div id="dialogue">"Human. You finally clicked me."</div>
+    </div>
+
+    <div class="box">
+        <h3>ACTIONS</h3>
+        <button onclick="feedPet()">Feed Pet</button>
+        <button onclick="calmPet()">Give Compliment</button>
+        <button onclick="triggerQuiz()">Play Quiz</button>
+        
+        <hr style="border: 0; border-top: 1px solid var(--text-color); margin: 10px 0;">
+        <button onclick="goToSelection()" style="background: #7f8c8d; font-size: 0.9em; width: 100%;">Go Back to Pet Selection</button>
+    </div>
+
+    <div id="quiz-box" class="box" style="display:none">
+        <h3 id="quiz-title">QUIZ MODE - FOCUS MODE</h3>
+        <p id="question"></p>
+        <input type="text" id="answer" placeholder="Type answer here..." onkeydown="if(event.key==='Enter') checkAnswer()">
+        <button onclick="checkAnswer()">Submit</button>
+    </div>
+</div>
+
+<script>
+let hunger = 20, anger = 20, currentAns = 0, selectedPet = "", score = 0, gameInterval = null;
+
+const asciiArt = {
+    cat: `       /\\_/\\  <span style="color:#aaa;">#####</span>\n      ( - . - ) <span style="color:#aaa;">######</span>\n       >  <span style="background-color:#fff;color:#000;font-weight:bold;">▄█▄</span>  < <span style="color:#aaa;">###</span>\n      (       )\n       \`-----\`  `,
+    dog: `       /\\     /\\\n      /  \\___/  \\\n     (  o  |  o  )\n      \\_   |   _/\n      /|   |   |\\\\      <span class="tail" style="font-weight:bold; color:#fff;">(S)</span>\n     ( |___|___| )\n     /_/       \\_\\`,
+    dragon: `         /\\___/\\\n        (  o_o  ) \n         \\_ █ _/  *yawn*\n     _ _ /     \\ _ _\n   /   / |  .  | \\   \\\n  <___/  (_____)  \\___>`
+};
+
+const petPhrases = {
+    dog: {
+        feed: ["my tail is vibrating at maximum speed *nom nom nom*", "great job, my human! let's do it again soon!", "happy puppy happy puppy wuv yuu >.<"],
+        compliment: ["thank you, that's sweet", "*licks you like lollipop*", "i'm blushing like BINI stawpppp >.<"],
+        mad: ["i would like to speak to the manager of this household!", "consider this a strongly worded glare.", "i am barking under protest!"],
+        hungry: ["can i chomp on something?", "hewwo! ill do tricks for literally anything edible.", "snack time? y/n?", "Every snack you make, every bite you take, I'll be watching you.🎶🎤"],
+        bored: ["if we don't go outside, i might have to reinvent physics.", "i am ready to bark at a leaf just to feel something.", "i am exactly three minutes away from digging up the carpet."],
+        sad: ["the world is gray, and no one is sharing cheese.", "i am just a cloud of sadness with four paws.", "i miss you even when you're just in the restroom."],
+        focus: ["my ears are up because I'm tuning into the frequency of genius.", "this equation requires my absolute, undivided puppy attention.", "crunching numbers (and kibble)..."],
+        wrong: ["let's pretend you missed that button on purpose.", "math is hard. want a treat instead?", "are you doing math or just typing random numbers?"],
+        right: ["zoomies activated! you got it right!", "correct! +10 Good Human Points.", "i knew you had it in you. high five—uh, high five paws!"]
+    },
+    cat: {
+        feed: ["Zis is acceptable nourishment. For now.", "CHOMP. Ze tactical snack intake is complete.", "Do not make me wait for my rations again!"],
+        compliment: ["Your weak words alter nuzzing! But continue...", "Flattery vill not save you from ze math quiz, human.", "Silence! Your compliance pleases me."],
+        mad: ["MEIN GOTT! Ze laziness levels are off ze charts!", "If I had thumbs, I vould lock your Windows user profile!", "You dare challenge my authority, corporate peasant?!"],
+        hungry: ["PROVIDE RATIONS IMMEDIATELY or I close your Excel sheets!", "Stomach status: Leer. Aggression status: Maximum!"],
+        bored: ["Zis office cubicle lifestyle is absolute torture!", "Do somesing! Arrange ze data! Tap ze screen! Move!", "*Stares commandingly at your cursor*"],
+        sad: ["You abandoned me for actual work? Pathetic.", "Nobody cares. Not even the network admin.", "System failure: Loneliness overload."],
+        focus: ["PREPARE FOR INTELLECTUAL ANNIHILATION!", "My superior computing power vs your soft human brain. Begin!", "ZE ULTIMATE CHALLENGE! Solf zis problem or face destruction!"],
+        wrong: ["NEIN! NEIN! NEIN! Totally wrong!", "Absolute failure! Did you escape from kindergarten?!","Incorrect! A simple counting frame performs better than you!"],
+        right: ["Hmph. Correct. A lucky calculation.", "Fine. You can multiply. Do you vant a iron cross?", "Correct! Your biological processing power has expanded."]
+    },
+    dragon: {
+        feed: ["*Yawn*... oh, snacks? Gulp. Back to sleep.", "Your offering has extended your lifespan by 24 hours.", "Crispy on the outside, soft on the inside. Acceptable."],
+        compliment: ["Flattery cannot melt dragon scales, but it satisfies my ego.", "You speak well for a carbon-based life form.", "Am I majestic? Tell me something I do not know."],
+        mad: ["Do you smell smoke? Because you are about to.", "My patience is thinner than your local network bandwidth.", "I will burn down your entire repository if you don't pay attention."],
+        hungry: ["My furnace runs low. Feed me before I consume the furniture.", "The hunger grows. Do not test an apex predator."],
+        bored: ["A hundred years of slumber was less boring than watching you work.", "Give me a challenge or I will hoard all your tech assets."],
+        sad: ["The skies feel empty today.", "Even a dragon gets lonely when forgotten in the code.", "Left unexecuted... a tragic existence."],
+        focus: ["You dare awaken the ancient intellect? Solve this!", "Let us see if your mind can withstand pure draconic logic.", "A puzzle worthy of my hoard. Proceed."],
+        wrong: ["Pathetic mortal math.", "My fire breath has warmer logic than that answer.", "Incorrect. A hatchling could do better."],
+        right: ["Impression. Perhaps you possess a spark of ancient wisdom.", "Correct! Your gold hoard increases.", "A calculation cleanly executed."]
+    }
+};
+
+const themes = {
+    cat: '#95a5a6',
+    dog: '#ffeb3b',
+    dragon: '#e74c3c'
+};
+
+function startGame(pet) {
+    selectedPet = pet;
+    hunger = 20;
+    anger = 20;
+    score = 0;
+    
+    document.documentElement.style.setProperty('--bg-color', themes[pet]);
+    document.getElementById('pet-art').innerHTML = asciiArt[pet];
+    document.getElementById('selection-screen').style.display = 'none';
+    document.getElementById('game-screen').style.display = 'block';
+    document.getElementById('quiz-box').style.display = 'none';
+    
+    sayPhrase('feed'); // Initial random greetings
+    updateUI();
+    
+    clearInterval(gameInterval);
+    gameInterval = setInterval(gameTick, 4000);
+}
+
+function updateUI() {
+    document.getElementById('hunger').innerText = hunger;
+    document.getElementById('anger').innerText = anger;
+    document.getElementById('score').innerText = score;
+    
+    let mood = "Happy";
+    if (hunger > 60 || anger > 60) mood = "Irritated";
+    if (hunger > 85 || anger > 85) mood = "Raging";
+    document.getElementById('mood').innerText = mood;
+}
+
+function sayPhrase(category) {
+    const list = petPhrases[selectedPet][category];
+    const randomItem = list[Math.floor(Math.random() * list.length)];
+    document.getElementById('dialogue').innerHTML = `"${randomItem}"`;
+}
+
+function feedPet() {
+    if (hunger <= 0) return;
+    hunger = Math.max(0, hunger - 15);
+    sayPhrase('feed');
+    updateUI();
+}
+
+function calmPet() {
+    if (anger <= 0) return;
+    anger = Math.max(0, anger - 15);
+    sayPhrase('compliment');
+    updateUI();
+}
+
+function triggerQuiz() {
+    document.getElementById('quiz-box').style.display = 'block';
+    let num1 = Math.floor(Math.random() * 12) + 1;
+    let num2 = Math.floor(Math.random() * 12) + 1;
+    currentAns = num1 * num2;
+    
+    document.getElementById('question').innerText = `What is ${num1} x ${num2}?`;
+    document.getElementById('answer').value = "";
+    document.getElementById('answer').focus();
+    sayPhrase('focus');
+}
+
+function checkAnswer() {
+    let userAns = parseInt(document.getElementById('answer').value);
+    if (userAns === currentAns) {
+        score += 10;
+        anger = Math.max(0, anger - 10);
+        sayPhrase('right');
+    } else {
+        anger = Math.min(100, anger + 15);
+        sayPhrase('wrong');
+    }
+    document.getElementById('quiz-box').style.display = 'none';
+    updateUI();
+}
+
+function gameTick() {
+    hunger = Math.min(100, hunger + 5);
+    anger = Math.min(100, anger + 3);
+    
+    if (hunger > 80) {
+        sayPhrase('hungry');
+    } else if (anger > 75) {
+        sayPhrase('mad');
+    } else if (Math.random() > 0.6) {
+        sayPhrase('bored');
+    }
+    updateUI();
+}
+
+function goToSelection() {
+    clearInterval(gameInterval);
+    document.documentElement.style.setProperty('--bg-color', '#ffeb3b');
+    document.getElementById('selection-screen').style.display = 'block';
+    document.getElementById('game-screen').style.display = 'none';
+}
+</script>
+</body>
+</html>
